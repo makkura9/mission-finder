@@ -22,7 +22,7 @@
     var h = '<div class="niveau"><p class="niveau-titre"><span class="puce">Niveau ' + n.niveau + ' · ' + ui.esc(n.nom) + '</span></p>';
     if (n.suivant) {
       var pct = Math.round(100 * (e.points - n.min) / (n.suivant.points - n.min));
-      h += '<div class="barre" aria-hidden="true"><div class="barre-remplie" style="width:' + pct + '%"></div></div>' +
+      h += '<div class="barre" aria-hidden="true"><div class="barre-remplie" data-largeur="' + pct + '"></div></div>' +
         '<p class="petit">' + ui.points(e.points) + ' · niveau ' + n.suivant.niveau + ' à ' + n.suivant.points + ' points</p>';
     } else {
       h += '<p class="petit">' + ui.points(e.points) + ' · niveau maximal atteint</p>';
@@ -110,7 +110,7 @@
       var mt = MF.progression.maitriseTheme(t.code);
       var objs = window.OBJECTIFS.liste.filter(function (o) { return o.theme === t.code; });
       h += '<div class="bilan-theme"><div class="bilan-ligne"><b>' + ui.esc(t.nom) + '</b><span class="bilan-val">' +
-        (mt === null ? '<span class="petit">—</span>' : '<span class="barre" aria-hidden="true"><span class="barre-remplie" style="width:' + mt + '%"></span></span><b>' + mt + ' %</b>') +
+        (mt === null ? '<span class="petit">—</span>' : '<span class="barre" aria-hidden="true"><span class="barre-remplie" data-largeur="' + mt + '"></span></span><b>' + mt + ' %</b>') +
         '</span></div>';
       if (objs.length > 1) {
         h += '<p class="bilan-sous">';
@@ -169,7 +169,9 @@
     function action(nom, f) { el.querySelector('[data-action="' + nom + '"]').addEventListener('click', f); }
 
     action('pseudo', function () {
-      etat().pseudo = el.querySelector('#champ-pseudo').value.trim().slice(0, 20);
+      var champ = el.querySelector('#champ-pseudo');
+      etat().pseudo = MF.stockage.nettoyerPseudo(champ.value);
+      champ.value = etat().pseudo;
       MF.stockage.enregistrer();
       msg('pseudo', '✓ Enregistré.', 'juste');
     });
@@ -202,7 +204,8 @@
       if (!r.ok) { msg('import', '✗ ' + r.message, 'faux'); return; }
       msg('import', '');
       var nNouv = MF.progression.niveauPour(r.etat.points), nAct = MF.progression.niveauPour(etat().points);
-      zoneConf.innerHTML = '<p>Ce code contient une progression de <b>niveau ' + nNouv.niveau + '</b> (' + ui.points(r.etat.points) + ').</p>' +
+      zoneConf.innerHTML = '<p>Ce code contient une progression de <b>niveau ' + nNouv.niveau + '</b> (' + ui.points(r.etat.points) + ')' +
+        (r.etat.pseudo ? ', au nom de « ' + ui.esc(r.etat.pseudo) + ' »' : '') + '.</p>' +
         '<p>Elle remplacera la progression actuelle de ce téléphone (niveau ' + nAct.niveau + ', ' + ui.points(etat().points) + ').</p>' +
         '<button type="button" class="btn btn-bloc" data-conf="oui">Remplacer ma progression</button>' +
         '<button type="button" class="btn btn-secondaire btn-bloc" data-conf="non">Annuler</button>';
@@ -318,7 +321,9 @@
 
   function router() {
     var cle = location.hash.replace(/^#\/?/, '') || 'accueil';
-    var r = ROUTES[cle];
+    // Propriété propre uniquement : une ancre comme #/constructor ou #/__proto__ ne doit pas trouver
+    // une propriété héritée d'Object (avant : page blanche et erreur).
+    var r = Object.prototype.hasOwnProperty.call(ROUTES, cle) ? ROUTES[cle] : null;
     if (!r) { ui.remplacer('#/accueil'); return; }
     if (cle === 'qcm/partie' && !MF.qcm.aUnePartie()) { ui.remplacer('#/qcm'); return; }
     if (cle === 'qcm/resultat' && !MF.qcm.aUnResultat()) { ui.remplacer('#/qcm'); return; }
@@ -337,7 +342,15 @@
     });
     document.title = r.titre + ' — Mission Finder';
     app.innerHTML = '';
-    r.f(app);
+    try {
+      r.f(app);
+    } catch (err) {
+      // Écran impossible à afficher (donnée inattendue) : message clair plutôt qu'une page vide.
+      if (window.console) console.error(err);
+      app.innerHTML = '<div class="page"><h1>Écran indisponible</h1><div class="carte">' +
+        '<p>Cet écran n\'a pas pu s\'afficher. Si le problème se répète, prévenez votre enseignant.</p>' +
+        '<a class="btn btn-bloc" href="#/accueil">Revenir à l\'accueil</a></div></div>';
+    }
     window.scrollTo(0, 0);
     var t = app.querySelector('h1');
     if (t) { t.setAttribute('tabindex', '-1'); t.focus({ preventScroll: true }); }

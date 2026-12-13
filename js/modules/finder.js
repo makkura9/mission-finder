@@ -155,7 +155,7 @@
         '<p class="petit">Touchez le dossier de destination.</p>' +
         (f.erreur ? '<p class="message message-faux" role="alert">✗ ' + esc(f.erreur) + '</p>' : '') + '<ul class="feuille-dossiers">';
       M().tousLesDossiers(E, f.action === 'deplacer' && n.type === 'dossier' ? n : null).forEach(function (x) {
-        h += '<li><button type="button" class="fx-dest" data-dest="' + x.noeud.id + '" style="padding-left:' + (8 + 16 * x.niveau) + 'px">' +
+        h += '<li><button type="button" class="fx-dest" data-dest="' + x.noeud.id + '" data-retrait="' + (8 + 16 * x.niveau) + '">' +
           icone(x.noeud) + '<span>' + esc(x.noeud.nom) + (x.noeud.id === parentId ? ' <small>(dossier actuel)</small>' : '') + '</span></button></li>';
       });
       h += '</ul><button type="button" class="btn btn-secondaire btn-bloc" data-feuille="fermer">' + esc(A.annuler) + '</button>';

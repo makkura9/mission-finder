@@ -35,8 +35,36 @@
   /* Barre de progression avec pourcentage écrit (jamais la couleur seule). */
   function barre(pct, libelle) {
     return '<div class="barre-ligne"><div class="barre" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"' +
-      (libelle ? ' aria-label="' + esc(libelle) + '"' : '') + '><div class="barre-remplie" style="width:' + pct + '%"></div></div>' +
+      (libelle ? ' aria-label="' + esc(libelle) + '"' : '') + '><div class="barre-remplie" data-largeur="' + pct + '"></div></div>' +
       '<span class="barre-pct">' + pct + ' %</span></div>';
+  }
+
+  /* Largeurs et retraits calculés. La politique de sécurité du site (Content-Security-Policy, dans index.html)
+     interdit les attributs « style » dans le HTML généré. Les écrans écrivent donc data-largeur="42" (en %)
+     ou data-retrait="24" (en px), et ces valeurs, vérifiées, sont appliquées ici par le DOM, ce qui est autorisé. */
+  function appliquerStyles(racine) {
+    if (!racine || racine.nodeType !== 1) return;
+    var liste = Array.prototype.slice.call(racine.querySelectorAll('[data-largeur], [data-retrait]'));
+    if (racine.hasAttribute('data-largeur') || racine.hasAttribute('data-retrait')) liste.push(racine);
+    liste.forEach(function (e) {
+      var v;
+      if (e.hasAttribute('data-largeur')) {
+        v = Number(e.getAttribute('data-largeur'));
+        e.style.width = (isFinite(v) ? Math.min(100, Math.max(0, v)) : 0) + '%';
+        e.removeAttribute('data-largeur');
+      }
+      if (e.hasAttribute('data-retrait')) {
+        v = Number(e.getAttribute('data-retrait'));
+        e.style.paddingLeft = (isFinite(v) ? Math.min(400, Math.max(0, v)) : 0) + 'px';
+        e.removeAttribute('data-retrait');
+      }
+    });
+  }
+  /* Appliqué automatiquement à tout ce que les écrans ajoutent à la page (avant l'affichage). */
+  if (window.MutationObserver) {
+    new MutationObserver(function (changements) {
+      changements.forEach(function (c) { Array.prototype.forEach.call(c.addedNodes, appliquerStyles); });
+    }).observe(document.documentElement, { childList: true, subtree: true });
   }
 
   function naviguer(hash) { if (location.hash === hash) { window.dispatchEvent(new HashChangeEvent('hashchange')); } else { location.hash = hash; } }
@@ -77,7 +105,7 @@
   }
 
   MF.ui = {
-    esc: esc, melanger: melanger, auHasard: auHasard, etoiles: etoiles, barre: barre,
+    esc: esc, melanger: melanger, auHasard: auHasard, etoiles: etoiles, barre: barre, appliquerStyles: appliquerStyles,
     naviguer: naviguer, remplacer: remplacer, dateSuisse: dateSuisse, points: points,
     nomTheme: nomTheme, themeDeObjectif: themeDeObjectif, icone: icone
   };

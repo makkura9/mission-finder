@@ -83,6 +83,7 @@ index.html               page unique du site
 .nojekyll                indique à GitHub de publier les fichiers tels quels
 manifest.webmanifest     ajout à l'écran d'accueil (nom, icônes, couleurs)
 css/style.css            couleurs et mise en page (charte « Léman », modes clair et sombre)
+js/demarrage.js          démarrage (manifeste en ligne, repérage des erreurs de chargement)
 js/ui.js                 petits outils d'affichage
 js/storage.js            sauvegarde de la progression (localStorage)
 js/progression.js        points, niveaux, étoiles, maîtrise, records
@@ -99,6 +100,7 @@ js/modules/recherche.js  Détective du Finder (Spotlight, recherche avancée, ph
 js/modules/examen.js     Examen blanc (20 questions + 2 missions, bilan par thème)
 js/badges.js             conditions des 8 badges
 js/app.js                navigation, accueil, bilan, profil, aide
+js/controle-donnees.js   message « Site momentanément indisponible » si un fichier data/ est abîmé
 data/questions.js        banque de questions (modifiable)
 data/raccourcis.js       les 20 raccourcis de la fiche (Clavier secret)
 data/bureau.js           légende du Bureau, applications du Dock, résultats Spotlight (Visite du Mac)
@@ -216,3 +218,4 @@ Copier une question entière (de `{` à `},`), la coller juste après, puis chan
 - Tests à lancer avant chaque livraison : liste dans `CLAUDE.md`, section 5.
 - Fiche élève et QR code : `python3 tests/generer_diffusion.py` (nécessite `segno` et Playwright) les régénère dans `diffusion/`.
 - Hors ligne (service worker) : écarté par l'enseignant (phase 7).
+- Sécurité : `index.html` contient une politique de sécurité (Content-Security-Policy) qui n'autorise que les fichiers du site. Aucun script ni attribut `style="…"` ne doit être écrit dans le HTML (largeurs et retraits calculés : `data-largeur` / `data-retrait`, appliqués par `js/ui.js`) ; `python3 tests/verifier_textes.py` le contrôle.
