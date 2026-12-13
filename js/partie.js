@@ -80,7 +80,7 @@
     return '<div class="jeu-entete"><a class="jeu-quitter" href="' + retour + '" aria-label="Quitter la partie (vous pourrez la reprendre)">✕ Quitter</a>' +
       '<span class="jeu-compteur">' + (p.index + 1) + ' / ' + n + '</span>' +
       '<span class="jeu-points">' + ui().points(p.pointsBase + p.bonus) + '</span></div>' +
-      '<div class="jeu-progression" aria-hidden="true"><div style="width:' + Math.round(100 * p.index / n) + '%"></div></div>' +
+      '<div class="jeu-progression" aria-hidden="true"><div data-largeur="' + Math.round(100 * p.index / n) + '"></div></div>' +
       '<h1 class="sr-only">' + ui().esc(titre) + '</h1>';
   }
 

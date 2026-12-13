@@ -238,7 +238,7 @@
     var h = '<div class="jeu-entete"><a class="jeu-quitter" href="#/qcm" aria-label="Quitter la partie (vous pourrez la reprendre)">✕ Quitter</a>' +
       '<span class="jeu-compteur">Question ' + (partie.index + 1) + ' / ' + n + '</span>' +
       '<span class="jeu-points">' + ui().points(partie.pointsBase + partie.bonus) + '</span></div>' +
-      '<div class="jeu-progression" aria-hidden="true"><div style="width:' + pct + '%"></div></div>' +
+      '<div class="jeu-progression" aria-hidden="true"><div data-largeur="' + pct + '"></div></div>' +
       '<div class="page page-jeu">' +
       '<h1 class="sr-only">Quiz express</h1>' +
       '<p class="q-theme">' + ui().esc(ui().nomTheme(ui().themeDeObjectif(q.objectif))) + '</p>' +

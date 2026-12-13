@@ -38,6 +38,35 @@
   function estObjet(o) { return o !== null && typeof o === 'object' && !Array.isArray(o); }
   function entierPositif(n) { return typeof n === 'number' && isFinite(n) && n >= 0 && Math.floor(n) === n; }
 
+  /* Garde-fous contre un état forgé (code de transfert fabriqué, ou autre page de la même adresse
+     makkura9.github.io qui écrirait dans le stockage) : rien de cela n'est atteignable en jouant. */
+  var MAX_POINTS = 10000000;   // 10 millions de points
+  var MAX_COMPTEUR = 1000000;  // réponses vues, parties, records
+  var MAX_CLES = 500;          // par catégorie (aujourd'hui : 90 questions + 20 raccourcis + 13 éléments du Bureau)
+  var RE_CLE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/;   // identifiants des données : BUR1, fin-10, clav-cmd-c, m1, melange…
+  var RE_JOUR = /^\d{4}-\d{2}-\d{2}$/;
+  var RE_HORODATAGE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
+
+  /* Clés acceptées d'un objet lu : identifiants simples, jamais un nom hérité d'Object
+     (« __proto__ », « constructor »…), en nombre limité. */
+  function cles(o) {
+    return Object.keys(o).filter(function (k) { return RE_CLE.test(k) && !(k in Object.prototype); }).slice(0, MAX_CLES);
+  }
+
+  /* Prénom ou pseudo : normalisé (NFC), sans caractères invisibles ni de contrôle (dont ceux qui inversent
+     le sens d'écriture), limité aux lettres, chiffres, espaces, ponctuation et symboles (émojis compris),
+     sans « " » ni « & », 20 caractères au plus. L'affichage reste de toute façon échappé (MF.ui.esc). */
+  var RE_PSEUDO_INTERDIT = (function () {
+    try { return new RegExp('[^\\p{L}\\p{M}\\p{N}\\p{P}\\p{Zs}\\p{So}]|["&]', 'gu'); }
+    catch (e) { return /[^A-Za-z0-9\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u017F '\u2019.,!?_-]/g; }   // très anciens navigateurs
+  })();
+  function nettoyerPseudo(s) {
+    var t = String(s === undefined || s === null ? '' : s);
+    if (t.normalize) t = t.normalize('NFC');
+    t = t.replace(RE_PSEUDO_INTERDIT, '').replace(/\s+/g, ' ').trim();
+    return Array.from(t).slice(0, 20).join('').trim();
+  }
+
   /* Vérifie et nettoie un état (lu dans le stockage ou importé).
      Renvoie l'état nettoyé, ou null s'il est invalide. */
   function valider(o) {
@@ -47,35 +76,36 @@
     if (!estObjet(o.objectifs) || !estObjet(o.questions) || !estObjet(o.activites) || !Array.isArray(o.jours)) return null;
 
     var propre = etatInitial();
-    propre.creeLe = typeof o.creeLe === 'string' ? o.creeLe : propre.creeLe;
-    propre.modifieLe = typeof o.modifieLe === 'string' ? o.modifieLe : propre.modifieLe;
-    propre.pseudo = typeof o.pseudo === 'string' ? o.pseudo.slice(0, 30) : '';
-    propre.points = o.points;
+    propre.creeLe = typeof o.creeLe === 'string' && RE_HORODATAGE.test(o.creeLe) ? o.creeLe : propre.creeLe;
+    propre.modifieLe = typeof o.modifieLe === 'string' && RE_HORODATAGE.test(o.modifieLe) ? o.modifieLe : propre.modifieLe;
+    propre.pseudo = typeof o.pseudo === 'string' ? nettoyerPseudo(o.pseudo) : '';
+    propre.points = Math.min(o.points, MAX_POINTS);
 
-    Object.keys(o.objectifs).forEach(function (code) {
+    cles(o.objectifs).forEach(function (code) {
       var h = o.objectifs[code];
       if (Array.isArray(h)) propre.objectifs[code] = h.filter(function (x) { return x === 0 || x === 1; }).slice(-10);
     });
-    Object.keys(o.questions).forEach(function (id) {
+    cles(o.questions).forEach(function (id) {
       var q = o.questions[id];
       if (estObjet(q) && entierPositif(q.vues) && entierPositif(q.justes1) && entierPositif(q.boite)) {
-        propre.questions[id] = { vues: q.vues, justes1: q.justes1, boite: Math.min(5, Math.max(1, q.boite)), derniere: typeof q.derniere === 'string' ? q.derniere : '' };
+        propre.questions[id] = { vues: Math.min(q.vues, MAX_COMPTEUR), justes1: Math.min(q.justes1, MAX_COMPTEUR), boite: Math.min(5, Math.max(1, q.boite)),
+          derniere: typeof q.derniere === 'string' && RE_JOUR.test(q.derniere) ? q.derniere : '' };
       }
     });
-    Object.keys(o.activites).forEach(function (nom) {
+    cles(o.activites).forEach(function (nom) {
       var a = o.activites[nom];
       if (!estObjet(a)) return;
       var records = {};
-      if (estObjet(a.records)) Object.keys(a.records).forEach(function (m) { if (entierPositif(a.records[m])) records[m] = a.records[m]; });
+      if (estObjet(a.records)) cles(a.records).forEach(function (m) { if (entierPositif(a.records[m])) records[m] = Math.min(a.records[m], MAX_COMPTEUR); });
       propre.activites[nom] = {
-        parties: entierPositif(a.parties) ? a.parties : 0,
+        parties: entierPositif(a.parties) ? Math.min(a.parties, MAX_COMPTEUR) : 0,
         etoilesMax: entierPositif(a.etoilesMax) ? Math.min(3, a.etoilesMax) : 0,
         records: records
       };
     });
-    propre.jours = o.jours.filter(function (j) { return typeof j === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(j); }).slice(-120);
-    if (estObjet(o.badges)) Object.keys(o.badges).forEach(function (id) {
-      if (typeof o.badges[id] === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(o.badges[id])) propre.badges[id] = o.badges[id];
+    propre.jours = o.jours.filter(function (j) { return typeof j === 'string' && RE_JOUR.test(j); }).slice(-120);
+    if (estObjet(o.badges)) cles(o.badges).forEach(function (id) {
+      if (typeof o.badges[id] === 'string' && RE_JOUR.test(o.badges[id])) propre.badges[id] = o.badges[id];
     });
     return migrer(propre, o.version);
   }
@@ -188,6 +218,7 @@
     surChangementDisponibilite: function (f) { ecouteurs.push(f); },
     exporter: exporter,
     analyserCode: analyserCode,
+    nettoyerPseudo: nettoyerPseudo,
     remplacer: remplacer,
     reinitialiser: reinitialiser
   };

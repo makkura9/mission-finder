@@ -51,7 +51,13 @@ les décisions de la section 2 ci-dessous l'emportent sur le cahier des charges.
 - Données dans `data/*.js` (`window.QUESTIONS`, `window.OBJECTIFS`, `window.NIVEAUX`, `window.TEXTES`, `window.RACCOURCIS`, `window.BUREAU`, `window.ATELIER`, `window.LIBELLES_MACOS`, `window.RECHERCHE`, `window.BADGES`), **jamais** de `fetch` de JSON : le site doit marcher ouvert par double-clic.
 - **Chemins relatifs uniquement** (`css/style.css`, jamais `/css/…`).
 - Navigation par ancre : `#/accueil`, `#/qcm`, `#/qcm/partie`, `#/qcm/resultat`, `#/clavier`, `#/clavier/partie`, `#/clavier/resultat`, `#/bureau`, `#/bureau/partie`, `#/bureau/resultat`, `#/atelier`, `#/atelier/mission`, `#/recherche`, `#/recherche/mission`, `#/examen`, `#/examen/bilan`, `#/badges`, `#/bilan`, `#/profil`, `#/aide` (routeur dans `js/app.js`).
-- Le manifeste n'est déclaré qu'en `http(s)` (petit script dans `<head>`) pour éviter une erreur console en `file://`.
+- Le manifeste n'est déclaré qu'en `http(s)` (`js/demarrage.js`, chargé dans `<head>`) pour éviter une erreur console en `file://`.
+- **Sécurité (audit de décembre 2026)** : CSP stricte en `<meta>` dans `index.html` (`script-src 'self'`, `style-src 'self'`, rien d'externe).
+  Jamais de `<script>` écrit dans la page, d'attribut `style="…"` ni de `onclick=` dans le HTML généré : largeur en % → `data-largeur`,
+  retrait en px → `data-retrait` (appliqués par `MF.ui.appliquerStyles`, automatiquement). Tout texte venant de l'élève ou du stockage
+  passe par `MF.ui.esc`. La sauvegarde est revalidée à chaque lecture (`js/storage.js` : clés `^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$`,
+  plafonds, dates au format attendu, pseudo nettoyé par `MF.stockage.nettoyerPseudo`). Toutes les pages de `makkura9.github.io`
+  partagent le même stockage : ne jamais y mettre de donnée sensible. Contrôle : `python3 tests/verifier_textes.py`.
 - Sauvegarde : `localStorage`, clé unique `missionFinder.v1`, objet avec `app` et `version` (migrations dans `js/storage.js`) ; toute lecture/écriture en `try/catch` ; repli en mémoire + bandeau si stockage indisponible ; export/import par code `MF1-` + base64 (UTF-8).
 - Score : 10 points du premier coup, 5 au 2e essai, 0 ensuite ; bonus de série +2 par réponse juste **du premier coup** consécutive (dès la 2e), +10 max par partie ; étoiles sur points de base / (10 × n) : ★ ≥ 50 %, ★★ ≥ 75 %, ★★★ = 100 % ; missions (phases 5-6) : 100 points, ★★★ sans indice, ★★ avec indice, ★ avec le dernier indice. Maîtrise d'un objectif : % de justes du premier coup sur les 10 dernières réponses, « à découvrir » sous 3 réponses ; maîtrise d'un thème = moyenne des objectifs évalués. Niveaux dans `data/niveaux.js`.
 - QCM : 1re erreur → réponse marquée ✗ + explication ciblée (`erreurs[i]`), bonne réponse **non** révélée, 2e essai ; vrai/faux : un seul essai ; ensuite bonne réponse + explication. Les points sont ajoutés à chaque réponse (rien n'est perdu si l'élève quitte).
@@ -89,7 +95,7 @@ les décisions de la section 2 ci-dessous l'emportent sur le cahier des charges.
 ```
 node tests/valider-donnees.js          # champs, id uniques, objectifs, ⌘ Y exclu, raccourcis de la fiche, ≥ 80 questions…
 node tests/test-leitner.js             # boîtes de Leitner, délais, Révision du jour, entrelacement des thèmes
-python3 tests/verifier_textes.py       # vouvoiement, chemins absolus, ressources externes, poids
+python3 tests/verifier_textes.py       # vouvoiement, chemins absolus, ressources externes, CSP (ni script ni style dans le HTML), poids
 python3 tests/test_phase2.py           # Playwright : partie complète, sauvegarde, export/import, stockage bloqué, file://, 4 tailles
 python3 tests/test_phase3.py           # Playwright : Révision du jour de bout en bout, les 90 questions à 320 et 390 px
 python3 tests/test_phase4.py           # Playwright : Clavier secret et Visite du Mac (parties, erreurs, Spotlight, 4 tailles, file://)

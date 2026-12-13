@@ -1,4 +1,5 @@
-"""Contrôles statiques de Mission Finder : vouvoiement, chemins relatifs, ressources externes, ⌘ Y, poids.
+"""Contrôles statiques de Mission Finder : vouvoiement, chemins relatifs, ressources externes, ⌘ Y,
+politique de sécurité (CSP : ni script ni style écrits dans le HTML), poids.
 Usage : python3 tests/verifier_textes.py   (depuis la racine du dépôt ou ailleurs)"""
 import re, glob, html, os, sys
 from pathlib import Path
@@ -38,11 +39,24 @@ for f in glob.glob("**/*", recursive=True):
     if re.search(r"\bfetch\s*\(|type\s*=\s*[\"']module", t): echecs.append(f"fetch ou module ES dans {f}")
     if re.search(r"⌘\s*Y\b", t): echecs.append(f"⌘ Y (exclu) dans {f}")
 
-# 3. Poids du site (hors docs/, tests/ et diffusion/, non chargés par le site)
+# 3. Politique de sécurité (CSP de index.html) : elle bloquerait tout script ou style écrit dans le HTML.
+index = open("index.html", encoding="utf-8").read()
+csp = re.search(r'<meta http-equiv="Content-Security-Policy" content="([^"]+)"', index)
+if not csp or "script-src 'self'" not in csp.group(1) or "unsafe-inline" in csp.group(1) or "unsafe-eval" in csp.group(1):
+    echecs.append("index.html : politique de sécurité (CSP) absente ou affaiblie")
+if re.search(r"<script(?![^>]*\bsrc=)[^>]*>", index): echecs.append("index.html : script écrit dans la page (le mettre dans un fichier js/)")
+for f in ["index.html"] + glob.glob("js/**/*.js", recursive=True) + glob.glob("data/*.js"):
+    t = open(f, encoding="utf-8").read()
+    if f.endswith(".js"): t = re.sub(r"/\*.*?\*/", " ", t, flags=re.S)
+    if re.search(r"\sstyle\s*=\s*\\?[\"']", t): echecs.append(f"attribut style=… dans {f} (utiliser une classe CSS, data-largeur ou data-retrait)")
+    if re.search(r"\son[a-z]+\s*=\s*\\?[\"']", t): echecs.append(f"gestionnaire onclick=… (ou autre on…=) dans {f}")
+    if re.search(r"\beval\s*\(|new Function\s*\(|document\.write\s*\(", t): echecs.append(f"eval, new Function ou document.write dans {f}")
+
+# 4. Poids du site (hors docs/, tests/ et diffusion/, non chargés par le site)
 poids = sum(p.stat().st_size for p in RACINE.rglob("*") if p.is_file() and not any(x in p.parts for x in ("docs", "tests", "diffusion", ".git")))
 print(f"Poids du site : {poids/1024:.0f} Ko (limite 1024 Ko)")
 if poids > 1024 * 1024: echecs.append("poids du site > 1 Mo")
 
 if echecs:
     print("À VÉRIFIER :"); [print(" -", e) for e in echecs]; sys.exit(1)
-print("Vouvoiement, chemins relatifs, ressources externes, ⌘ Y : OK")
+print("Vouvoiement, chemins relatifs, ressources externes, ⌘ Y, politique de sécurité : OK")
